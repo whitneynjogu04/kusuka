@@ -6,7 +6,11 @@ import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { ensureProfile } from "@/lib/queries/profiles";
-import { saveBraiderOnboarding, type LicenseStatus, type WorkLocation } from "@/lib/queries/braiders";
+import {
+  saveBraiderOnboarding,
+  type LicenseStatus,
+  type WorkLocation,
+} from "@/lib/queries/braiders";
 import { Button, Chip, Field, TextInput } from "@/components/ui";
 import { Blob, Sparkle, Sprig } from "@/components/decor";
 
@@ -27,7 +31,7 @@ export default function BraiderJoinPage() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  // Must be signed in to join as a braider
+  // must be signed in to join as a braider
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       if (!data.user) router.replace("/login?as=braider");
@@ -36,7 +40,9 @@ export default function BraiderJoinPage() {
   }, [supabase, router]);
 
   function toggleTexture(t: string) {
-    setTextures((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+    setTextures((prev) =>
+      prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t],
+    );
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -50,14 +56,19 @@ export default function BraiderJoinPage() {
         bio,
         work_location: workLocation,
         travels_to_client: travels || workLocation === "mobile",
-        travel_radius_miles: travels || workLocation === "mobile" ? Number(radius) || null : null,
+        travel_radius_miles:
+          travels || workLocation === "mobile" ? Number(radius) || null : null,
         license_status: license,
         phone,
         textures,
       });
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Your details weren't saved. Try again.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Your details weren't saved. Try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -70,8 +81,13 @@ export default function BraiderJoinPage() {
       <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-espresso px-6 text-center text-cream">
         <Sparkle size={28} className="text-latte" />
         <h1 className="font-display text-4xl italic">You&apos;re on Kusuka</h1>
-        <p className="max-w-xs text-latte">Next, add your services and photos of your work.</p>
-        <Link href="/home" className="mt-4 min-h-11 underline underline-offset-4">
+        <p className="max-w-xs text-latte">
+          Next, add your services and photos of your work.
+        </p>
+        <Link
+          href="/home"
+          className="mt-4 min-h-11 underline underline-offset-4"
+        >
           Go to the app
         </Link>
       </main>
@@ -80,15 +96,27 @@ export default function BraiderJoinPage() {
 
   return (
     <main className="relative isolate min-h-dvh overflow-hidden px-6 pb-10 pt-10">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10"
+      >
         <Blob size={230} className="absolute -right-28 -top-20 text-latte" />
         <Sparkle size={22} className="absolute right-8 top-20 text-cinnamon" />
-        <Sprig height={120} leafFill="#e6d5c1" className="absolute -left-2 top-[560px] -rotate-12 text-cinnamon" />
+        <Sprig
+          height={120}
+          leafFill="#e6d5c1"
+          className="absolute -left-2 top-140 -rotate-12 text-cinnamon"
+        />
       </div>
 
-      <form onSubmit={handleSubmit} className="mx-auto flex w-full max-w-md flex-col gap-6">
+      <form
+        onSubmit={handleSubmit}
+        className="mx-auto flex w-full max-w-md flex-col gap-6"
+      >
         <div className="flex flex-col gap-2">
-          <h1 className="font-display font-soft text-4xl font-semibold leading-tight">Join as a braider</h1>
+          <h1 className="font-display font-soft text-4xl font-semibold leading-tight">
+            Join as a braider
+          </h1>
           <p className="rounded-xl bg-latte px-4 py-3 text-sm text-cocoa">
             Free to join. No monthly fees or commission.
           </p>
@@ -119,21 +147,36 @@ export default function BraiderJoinPage() {
 
         {workLocation !== "mobile" && (
           <label className="flex min-h-11 items-center gap-3 text-[15px]">
-            <input type="checkbox" checked={travels} onChange={(e) => setTravels(e.target.checked)} className="h-5 w-5 accent-cinnamon" />
+            <input
+              type="checkbox"
+              checked={travels}
+              onChange={(e) => setTravels(e.target.checked)}
+              className="h-5 w-5 accent-cinnamon"
+            />
             I can also travel to clients
           </label>
         )}
 
         {(travels || workLocation === "mobile") && (
           <Field label="How far will you travel? (miles)" htmlFor="radius">
-            <TextInput id="radius" type="number" min={1} value={radius} onChange={(e) => setRadius(e.target.value)} />
+            <TextInput
+              id="radius"
+              type="number"
+              min={1}
+              value={radius}
+              onChange={(e) => setRadius(e.target.value)}
+            />
           </Field>
         )}
 
         <Field label="Hair textures you work with">
           <div className="flex flex-wrap gap-2">
             {TEXTURES.map((t) => (
-              <Chip key={t} selected={textures.includes(t)} onClick={() => toggleTexture(t)}>
+              <Chip
+                key={t}
+                selected={textures.includes(t)}
+                onClick={() => toggleTexture(t)}
+              >
                 {t}
               </Chip>
             ))}
@@ -155,11 +198,21 @@ export default function BraiderJoinPage() {
         </Field>
 
         <Field label="Phone for booking texts" htmlFor="phone">
-          <TextInput id="phone" type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
+          <TextInput
+            id="phone"
+            type="tel"
+            required
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            autoComplete="tel"
+          />
         </Field>
 
         {error && (
-          <p role="alert" className="rounded-xl bg-latte px-4 py-3 text-sm text-cocoa">
+          <p
+            role="alert"
+            className="rounded-xl bg-latte px-4 py-3 text-sm text-cocoa"
+          >
             {error}
           </p>
         )}

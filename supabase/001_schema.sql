@@ -1,5 +1,5 @@
 -- Kusuka · Supabase schema (Postgres)
--- Run in Supabase SQL Editor. Build order: 1–4 this week, 5–7 by Oct 14, messages later (Twilio).
+
 
 -- 1. PROFILES: one row per signed-up user (clients and braiders)
 create table profiles (
