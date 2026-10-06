@@ -1,26 +1,35 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Kusuka palette: use as bg-espresso, text-cream, border-sand, etc. */
+@theme {
+  --color-ink: #2a1a12;
+  --color-espresso: #4a2f23;
+  --color-espresso-soft: #5a3a2b;
+  --color-cocoa: #5c3a26;
+  --color-cinnamon: #8e5a3b;
+  --color-caramel: #c99a72;
+  --color-mocha: #6e5446;
+  --color-toffee: #c9ae90;
+  --color-sand: #e3d2bf;
+  --color-latte: #e6d5c1;
+  --color-beige: #f1e7da;
+  --color-cream: #f3e6d6;
+  --color-card: #fbf7f2;
 }
 
+/* Fonts come from app/layout.tsx: font-display (Fraunces), font-sans (Work Sans) */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-work-sans), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* The soft, rounded logo style: add "font-soft" next to "font-display" */
+@utility font-soft {
+  font-variation-settings: "SOFT" 100, "WONK" 1;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-beige);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
 }
