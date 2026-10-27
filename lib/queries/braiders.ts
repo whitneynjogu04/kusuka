@@ -1,35 +1,96 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type WorkLocation = "salon" | "home" | "mobile";
-export type LicenseStatus = "licensed" | "in_training" | "unlicensed" | "unknown";
+export type LicenseStatus =
+  | "licensed"
+  | "in_training"
+  | "unlicensed"
+  | "unknown";
 
 export type BraiderOnboarding = {
+  full_name: string;
   bio: string;
   work_location: WorkLocation;
   travels_to_client: boolean;
   travel_radius_miles: number | null;
   license_status: LicenseStatus;
+  zip_code: string;
   phone: string;
   textures: string[];
 };
 
-// Saves the braider onboarding form. The phone goes to the private
-// braider_contacts table, so it never appears on the public profile.
-export async function saveBraiderOnboarding(supabase: SupabaseClient, userId: string, form: BraiderOnboarding) {
-  const { textures, phone, ...details } = form;
+export type MyBraider = BraiderOnboarding & {
+  profile_photo_url: string | null;
+};
 
-  const { error: roleError } = await supabase.from("profiles").update({ role: "braider" }).eq("id", userId);
-  if (roleError) throw roleError;
+// Loads a braider's own details so onboarding can double as "Edit my profile".
+export async function getMyBraider(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<MyBraider | null> {
+  const [{ data: b }, { data: p }, { data: c }, { data: t }] =
+    await Promise.all([
+      supabase.from("braiders").select("*").eq("id", userId).maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", userId)
+        .maybeSingle(),
+      supabase
+        .from("braider_contacts")
+        .select("phone")
+        .eq("braider_id", userId)
+        .maybeSingle(),
+      supabase
+        .from("braider_textures")
+        .select("texture")
+        .eq("braider_id", userId),
+    ]);
+  if (!b) return null;
+  return {
+    full_name: p?.full_name ?? "",
+    bio: b.bio ?? "",
+    work_location: b.work_location ?? "salon",
+    travels_to_client: Boolean(b.travels_to_client),
+    travel_radius_miles: b.travel_radius_miles,
+    license_status: b.license_status ?? "unknown",
+    zip_code: b.zip_code ?? "",
+    phone: c?.phone ?? "",
+    textures: (t ?? []).map((r) => r.texture as string),
+    profile_photo_url: b.profile_photo_url ?? null,
+  };
+}
 
-  const { error } = await supabase.from("braiders").upsert({ id: userId, ...details });
+// Saves onboarding. The phone goes to the PRIVATE braider_contacts table,
+// which only clients with a paid, accepted booking can read.
+export async function saveBraiderOnboarding(
+  supabase: SupabaseClient,
+  userId: string,
+  form: BraiderOnboarding,
+) {
+  const { textures, phone, full_name, ...details } = form;
+
+  const { error: profileError } = await supabase
+    .from("profiles")
+    .update({ role: "braider", full_name })
+    .eq("id", userId);
+  if (profileError) throw profileError;
+
+  const { error } = await supabase
+    .from("braiders")
+    .upsert({ id: userId, ...details });
   if (error) throw error;
 
-  const { error: contactError } = await supabase.from("braider_contacts").upsert({ braider_id: userId, phone });
+  const { error: contactError } = await supabase
+    .from("braider_contacts")
+    .upsert({ braider_id: userId, phone });
   if (contactError) throw contactError;
 
-  const { error: clearError } = await supabase.from("braider_textures").delete().eq("braider_id", userId);
+  const { error: clearError } = await supabase
+    .from("braider_textures")
+    .delete()
+    .eq("braider_id", userId);
   if (clearError) throw clearError;
-
   if (textures.length > 0) {
     const { error: texError } = await supabase
       .from("braider_textures")
@@ -38,9 +99,41 @@ export async function saveBraiderOnboarding(supabase: SupabaseClient, userId: st
   }
 }
 
-// Returns the braider's phone only if this client has a confirmed or
-// completed booking with them; otherwise null (the database blocks it).
-export async function getBraiderContact(supabase: SupabaseClient, braiderId: string) {
-  const { data } = await supabase.from("braider_contacts").select("phone").eq("braider_id", braiderId).maybeSingle();
+// Uploads the profile photo into portfolio/<userId>/ and saves its link.
+export async function uploadProfilePhoto(
+  supabase: SupabaseClient,
+  userId: string,
+  file: File,
+) {
+  if (!file.size)
+    throw new Error(
+      "That photo couldn't be read. Try a JPG or PNG saved on your computer.",
+    );
+  if (file.size > 10 * 1024 * 1024)
+    throw new Error("Profile photo must be under 10 MB.");
+  const path = `${userId}/profile-${Date.now()}`;
+  const { error: uploadError } = await supabase.storage
+    .from("portfolio")
+    .upload(path, file, { contentType: file.type });
+  if (uploadError) throw uploadError;
+  const { data } = supabase.storage.from("portfolio").getPublicUrl(path);
+  const { error } = await supabase
+    .from("braiders")
+    .update({ profile_photo_url: data.publicUrl })
+    .eq("id", userId);
+  if (error) throw error;
+  return data.publicUrl;
+}
+
+// Returns the braider's phone only if this client has a confirmed/completed booking.
+export async function getBraiderContact(
+  supabase: SupabaseClient,
+  braiderId: string,
+) {
+  const { data } = await supabase
+    .from("braider_contacts")
+    .select("phone")
+    .eq("braider_id", braiderId)
+    .maybeSingle();
   return data?.phone ?? null;
 }

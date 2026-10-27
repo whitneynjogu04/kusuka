@@ -46,7 +46,7 @@ export async function startCheckout(
   if (data?.error) throw new Error(data.error);
   return data.url as string;
 }
-
+//quote builder
 // After Stripe sends the student back, the server checks the payment and marks it paid.
 export async function confirmPayment(
   supabase: SupabaseClient,

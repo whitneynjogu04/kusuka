@@ -2,21 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui";
 import { BraidMark } from "@/components/decor";
 
-// Placeholder home: confirms sign-in works. Search replaces this Oct 10–11.
 export default function HomePage() {
   const router = useRouter();
   const [supabase] = useState(() => createClient());
-  const [name, setName] = useState<string | null>(null);
+  const [profile, setProfile] = useState<{ full_name: string; role: string } | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return router.replace("/login");
-      const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", data.user.id).maybeSingle();
-      setName(profile?.full_name ?? data.user.email ?? "");
+      const { data: row } = await supabase.from("profiles").select("full_name, role").eq("id", data.user.id).maybeSingle();
+      if (row?.role === "braider") return router.replace("/braider/dashboard"); // braiders get their dashboard
+      setProfile(row ?? { full_name: data.user.email ?? "", role: "client" });
     });
   }, [supabase, router]);
 
@@ -31,13 +32,11 @@ export default function HomePage() {
         <BraidMark width={20} leafFill="#e6d5c1" className="text-cinnamon" />
         <span className="font-display font-soft text-2xl font-semibold text-cocoa">kusuka</span>
       </div>
-      <h1 className="font-display font-soft text-4xl font-semibold leading-tight">
-        {name ? `Hi, ${name}` : "Loading…"}
-      </h1>
-      <p className="text-mocha">You&apos;re signed in. Braider search arrives here next.</p>
-      <Button variant="outline" onClick={signOut}>
-        Sign out
-      </Button>
+      <h1 className="font-display font-soft text-4xl font-semibold leading-tight">{profile ? `Hi, ${profile.full_name}` : "Loading…"}</h1>
+      <Link href="/search" className="flex min-h-13 items-center justify-center rounded-xl bg-cinnamon font-semibold text-white">
+        Find a braider
+      </Link>
+      <Button variant="outline" onClick={signOut}>Sign out</Button>
     </main>
   );
 }
