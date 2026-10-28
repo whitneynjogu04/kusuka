@@ -13,14 +13,9 @@ export type SearchResult = {
   cover_url: string | null;
 };
 
-// sort braiders by distance
-export async function searchBraiders(
-  supabase: SupabaseClient,
-  texture: string | null,
-) {
-  const { data, error } = await supabase.rpc("braiders_near_campus", {
-    p_texture: texture,
-  });
+// Braiders sorted by distance from campus; optionally only those who do a texture.
+export async function searchBraiders(supabase: SupabaseClient, texture: string | null) {
+  const { data, error } = await supabase.rpc("braiders_near_campus", { p_texture: texture });
   if (error) throw error;
   return (data ?? []) as SearchResult[];
 }
