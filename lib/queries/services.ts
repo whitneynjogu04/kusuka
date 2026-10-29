@@ -4,10 +4,12 @@ export type Service = {
   id: string;
   braider_id: string;
   style: string;
+  description: string | null;
   size: string | null;
   length: string | null;
   hair_included: boolean;
   price_cents: number;
+  price_type: "fixed" | "starting_at";
   duration_min: number;
   deposit_cents: number;
   active: boolean;
@@ -15,9 +17,25 @@ export type Service = {
 
 export type NewService = Omit<Service, "id" | "braider_id" | "active">;
 
-export const STYLES = ["Knotless box braids", "Box braids", "Cornrows", "Fulani braids", "Passion twists", "Senegalese twists", "Goddess braids", "Locs retwist"];
-export const SIZES = ["small", "medium", "large", "jumbo"];
-export const LENGTHS = ["shoulder", "mid-back", "waist", "butt"];
+// Suggestions only: braiders can type anything
+export const STYLES = [
+  "Knotless box braids", "Box braids", "Cornrows", "Stitch braids", "Fulani braids", "Lemonade braids",
+  "Goddess braids", "Boho knotless", "Passion twists", "Senegalese twists", "Kinky twists", "Faux locs",
+  "Butterfly locs", "Locs retwist", "Crochet", "Sew-in weave", "Quick weave", "Kids braids",
+];
+export const SIZES = ["Small", "Smedium", "Medium", "Large", "Jumbo"];
+export const LENGTHS = ["Shoulder", "Bra strap", "Mid-back", "Waist", "Butt", "Knee"];
+
+export function priceLabel(s: Pick<Service, "price_cents" | "price_type">) {
+  const dollars = `$${(s.price_cents / 100).toFixed(s.price_cents % 100 === 0 ? 0 : 2)}`;
+  return s.price_type === "starting_at" ? `from ${dollars}` : dollars;
+}
+
+export function durationLabel(minutes: number) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? `${h} hr` : "", m ? `${m} min` : ""].filter(Boolean).join(" ") || "—";
+}
 
 export async function getServices(supabase: SupabaseClient, braiderId: string) {
   const { data, error } = await supabase
@@ -36,9 +54,15 @@ export async function getService(supabase: SupabaseClient, serviceId: string) {
   return data as Service;
 }
 
+// Returns the new service's id so photos can be attached to it.
 export async function addService(supabase: SupabaseClient, braiderId: string, service: NewService) {
-  const { error } = await supabase.from("services").insert({ ...service, braider_id: braiderId });
+  const { data, error } = await supabase
+    .from("services")
+    .insert({ ...service, braider_id: braiderId })
+    .select("id")
+    .single();
   if (error) throw error;
+  return data.id as string;
 }
 
 export async function removeService(supabase: SupabaseClient, serviceId: string) {
