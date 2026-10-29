@@ -4,33 +4,28 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import {
-  addService,
-  durationLabel,
-  getServices,
-  LENGTHS,
-  priceLabel,
-  removeService,
-  SIZES,
-  STYLES,
-  type Service,
-} from "@/lib/queries/services";
+import { addService, durationLabel, getServices, LENGTHS, priceLabel, removeService, SIZES, STYLES, type Service } from "@/lib/queries/services";
+import { addCategory, deleteCategory, getCategories, moveServiceToCategory, renameCategory, type Category } from "@/lib/queries/categories";
 import { getPortfolio, uploadPortfolioItem, type PortfolioItem } from "@/lib/queries/portfolio";
 import { Button, Field, TextInput } from "@/components/ui";
 import PortfolioUploader from "@/components/PortfolioUploader";
 
-const fieldBox =
-  "min-h-12 w-full rounded-[10px] border-[1.5px] border-toffee bg-card px-3.5 text-[15px] focus:border-cinnamon focus:outline-none";
+const box = "min-h-12 w-full rounded-[10px] border-[1.5px] border-toffee bg-card px-3.5 text-[15px] focus:border-cinnamon focus:outline-none";
+const CATEGORY_IDEAS = ["Braids", "Twists", "Locs", "Weaves + sew-ins", "Hair included deals", "Kids", "Maintenance + styling"];
 
-// Braiders describe each service in their own words, set the price, and add photos of it.
+// Braiders build their own menu: categories they name, services inside them, photos on each service.
 export default function BraiderServicesPage() {
   const router = useRouter();
   const [supabase] = useState(() => createClient());
   const [braiderId, setBraiderId] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [photos, setPhotos] = useState<PortfolioItem[]>([]);
+  const [newCategory, setNewCategory] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
-  // form
+  // add-service form
+  const [categoryId, setCategoryId] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [size, setSize] = useState("");
@@ -44,10 +39,15 @@ export default function BraiderServicesPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [inputKey, setInputKey] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  async function reload(id: string) {
-    const [s, p] = await Promise.all([getServices(supabase, id), getPortfolio(supabase, id)]);
+  async function load(id: string) {
+    const [c, s, p] = await Promise.all([getCategories(supabase, id), getServices(supabase, id), getPortfolio(supabase, id)]);
+    return { c, s, p };
+  }
+  async function reload() {
+    if (!braiderId) return;
+    const { c, s, p } = await load(braiderId);
+    setCategories(c);
     setServices(s);
     setPhotos(p);
   }
@@ -56,7 +56,12 @@ export default function BraiderServicesPage() {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return router.replace("/login?as=braider");
       setBraiderId(data.user.id);
-      const [s, p] = await Promise.all([getServices(supabase, data.user.id), getPortfolio(supabase, data.user.id)]);
+      const [c, s, p] = await Promise.all([
+        getCategories(supabase, data.user.id),
+        getServices(supabase, data.user.id),
+        getPortfolio(supabase, data.user.id),
+      ]);
+      setCategories(c);
       setServices(s);
       setPhotos(p);
     });
@@ -65,14 +70,33 @@ export default function BraiderServicesPage() {
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
 
-  async function handleAdd() {
+  async function run(fn: () => Promise<void>) {
+    setError(null);
+    try {
+      await fn();
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't save. Try again.");
+    }
+  }
+
+  async function handleAddCategory(nameToAdd: string) {
+    if (!braiderId || !nameToAdd.trim()) return;
+    await run(async () => {
+      const id = await addCategory(supabase, braiderId, nameToAdd.trim(), categories.length);
+      setCategoryId(id);
+      setNewCategory("");
+    });
+  }
+
+  async function handleAddService() {
     if (!braiderId) return;
     const minutes = Number(hrs) * 60 + Number(mins);
     if (minutes <= 0) return setError("Add how long this service takes.");
     setBusy(true);
-    setError(null);
-    try {
+    await run(async () => {
       const serviceId = await addService(supabase, braiderId, {
+        category_id: categoryId || null,
         style: name.trim(),
         description: description.trim() || null,
         size: size.trim() || null,
@@ -86,7 +110,6 @@ export default function BraiderServicesPage() {
       for (const file of files) {
         await uploadPortfolioItem(supabase, braiderId, file, { style: name.trim(), texture: null, caption: "", serviceId });
       }
-      await reload(braiderId);
       setName("");
       setDescription("");
       setSize("");
@@ -99,100 +122,121 @@ export default function BraiderServicesPage() {
       setDeposit("");
       setFiles([]);
       setInputKey((k) => k + 1);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "That service wasn't saved.");
-    } finally {
-      setBusy(false);
-    }
+    });
+    setBusy(false);
   }
 
-  async function addPhotos(service: Service, list: FileList | null) {
-    if (!braiderId || !list?.length) return;
-    setError(null);
-    try {
-      for (const file of Array.from(list)) {
-        await uploadPortfolioItem(supabase, braiderId, file, { style: service.style, texture: null, caption: "", serviceId: service.id });
-      }
-      await reload(braiderId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
-    }
-  }
-
-  async function handleRemove(id: string) {
-    if (!braiderId || !window.confirm("Remove this service?")) return;
-    await removeService(supabase, id);
-    await reload(braiderId);
-  }
+  const groups: { category: Category | null; items: Service[] }[] = [
+    ...categories.map((c) => ({ category: c, items: services.filter((s) => s.category_id === c.id) })),
+    { category: null, items: services.filter((s) => !s.category_id || !categories.some((c) => c.id === s.category_id)) },
+  ];
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 pb-12 pt-10">
       <Link href="/braider/dashboard" className="text-sm text-cocoa underline underline-offset-4">Back to dashboard</Link>
-      <h1 className="font-display font-soft text-3xl font-semibold leading-tight">My services</h1>
+      <h1 className="font-display font-soft text-3xl font-semibold leading-tight">My service menu</h1>
+      <p className="-mt-3 text-sm text-mocha">Group your services into categories, the way clients will see them.</p>
 
       {error && <p role="alert" className="rounded-xl bg-latte px-4 py-3 text-sm text-cocoa">{error}</p>}
 
-      {/* Service menu */}
-      {services.length === 0 ? (
-        <p className="rounded-xl bg-card px-4 py-6 text-center text-sm text-mocha">No services yet. Add your first one below.</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {services.map((s) => {
-            const pics = photos.filter((p) => p.service_id === s.id);
-            return (
-              <li key={s.id} className="flex flex-col gap-3 rounded-2xl border-[1.5px] border-sand bg-card p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-semibold">{s.style}</span>
-                    {(s.size || s.length || s.hair_included) && (
-                      <span className="text-sm text-mocha">
-                        {[s.size, s.length, s.hair_included ? "hair included" : null].filter(Boolean).join(" · ")}
-                      </span>
-                    )}
-                  </div>
-                  <span className="whitespace-nowrap font-semibold">{priceLabel(s)}</span>
-                </div>
-                {s.description && <p className="text-sm leading-relaxed text-cocoa">{s.description}</p>}
-                <p className="text-sm text-mocha">
-                  {durationLabel(s.duration_min)} · deposit ${(s.deposit_cents / 100).toFixed(0)}
-                </p>
+      {/* Categories */}
+      <section className="flex flex-col gap-3 rounded-2xl bg-latte/50 p-5">
+        <h2 className="text-lg font-semibold">Categories</h2>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleAddCategory(newCategory);
+          }}
+          className="flex gap-2"
+        >
+          <div className="flex-1">
+            <TextInput aria-label="New category" value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="e.g. Braids, Hair included deals" />
+          </div>
+          <button type="submit" className="min-h-12 rounded-xl bg-cinnamon px-4 font-semibold text-white">Add</button>
+        </form>
+        {categories.length === 0 && (
+          <div className="flex flex-wrap gap-2">
+            {CATEGORY_IDEAS.map((idea) => (
+              <button key={idea} type="button" onClick={() => handleAddCategory(idea)} className="min-h-10 rounded-full border-[1.5px] border-toffee bg-card px-3 text-sm">
+                + {idea}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
 
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {pics.map((p) =>
-                    p.media_type === "video" ? (
-                      <video key={p.id} src={p.media_url} className="h-20 w-20 flex-none rounded-lg object-cover" muted playsInline />
-                    ) : (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img key={p.id} src={p.media_url} alt={s.style} className="h-20 w-20 flex-none rounded-lg object-cover" />
-                    ),
-                  )}
-                  <label className="flex h-20 w-20 flex-none cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-dashed border-toffee text-center text-xs font-semibold text-cocoa hover:bg-latte">
-                    + Add photos
-                    <input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={(e) => addPhotos(s, e.target.files)} />
-                  </label>
+      {/* Menu */}
+      {groups.map(({ category, items }) =>
+        category || items.length ? (
+          <section key={category?.id ?? "other"} className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 border-b-[1.5px] border-sand pb-2">
+              <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-cocoa">{category?.name ?? "Other services"}</h2>
+              {category && (
+                <div className="flex gap-3 text-sm">
+                  <button
+                    type="button"
+                    className="min-h-11 text-cocoa underline underline-offset-4"
+                    onClick={() => {
+                      const next = window.prompt("Rename category", category.name);
+                      if (next?.trim()) run(() => renameCategory(supabase, category.id, next.trim()));
+                    }}
+                  >
+                    Rename
+                  </button>
+                  <button
+                    type="button"
+                    className="min-h-11 text-cocoa underline underline-offset-4"
+                    onClick={() => window.confirm(`Delete "${category.name}"? Its services move to Other services.`) && run(() => deleteCategory(supabase, category.id))}
+                  >
+                    Delete
+                  </button>
                 </div>
-
-                <button type="button" onClick={() => handleRemove(s.id)} className="min-h-11 self-start text-sm text-cocoa underline underline-offset-4">
-                  Remove service
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+              )}
+            </div>
+            {items.length === 0 && <p className="text-sm text-mocha">No services here yet.</p>}
+            {items.map((s) => (
+              <ServiceCard
+                key={s.id}
+                service={s}
+                photos={photos.filter((p) => p.service_id === s.id)}
+                categories={categories}
+                onMove={(cat) => run(() => moveServiceToCategory(supabase, s.id, cat))}
+                onRemove={() => window.confirm("Remove this service?") && run(() => removeService(supabase, s.id))}
+                onAddPhotos={(list) =>
+                  braiderId &&
+                  run(async () => {
+                    for (const file of Array.from(list)) {
+                      await uploadPortfolioItem(supabase, braiderId, file, { style: s.style, texture: null, caption: "", serviceId: s.id });
+                    }
+                  })
+                }
+              />
+            ))}
+          </section>
+        ) : null,
       )}
 
       {/* Add a service */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          handleAdd();
+          handleAddService();
         }}
         className="flex flex-col gap-5 rounded-2xl bg-latte/50 p-5"
       >
         <h2 className="text-lg font-semibold">Add a service</h2>
 
+        <Field label="Category" htmlFor="scat">
+          <select id="scat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={box}>
+            <option value="">Other services</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </Field>
+
         <Field label="Service name" htmlFor="sname">
-          <TextInput id="sname" list="style-suggestions" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Knotless box braids" />
+          <TextInput id="sname" list="style-suggestions" required value={name} onChange={(e) => setName(e.target.value)} placeholder='e.g. 16" closure sew-in, hair included' />
           <datalist id="style-suggestions">
             {STYLES.map((s) => (
               <option key={s} value={s} />
@@ -201,13 +245,7 @@ export default function BraiderServicesPage() {
         </Field>
 
         <Field label="Description (optional)" htmlFor="sdesc">
-          <textarea
-            id="sdesc"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="What's included, hair colour/brand, wash, how long it lasts…"
-            className={`${fieldBox} min-h-24 py-3`}
-          />
+          <textarea id="sdesc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's included: hair brand and length, wash, braid down, styling…" className={`${box} min-h-28 py-3`} />
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
@@ -239,7 +277,7 @@ export default function BraiderServicesPage() {
             <TextInput id="sprice" type="number" min={1} step="1" required value={price} onChange={(e) => setPrice(e.target.value)} placeholder="180" />
           </Field>
           <Field label="Price type" htmlFor="sptype">
-            <select id="sptype" value={priceType} onChange={(e) => setPriceType(e.target.value as "fixed" | "starting_at")} className={fieldBox}>
+            <select id="sptype" value={priceType} onChange={(e) => setPriceType(e.target.value as "fixed" | "starting_at")} className={box}>
               <option value="fixed">Fixed</option>
               <option value="starting_at">Starting at</option>
             </select>
@@ -248,15 +286,15 @@ export default function BraiderServicesPage() {
 
         <div className="grid grid-cols-3 gap-3">
           <Field label="Hours" htmlFor="shrs">
-            <select id="shrs" value={hrs} onChange={(e) => setHrs(e.target.value)} className={fieldBox}>
+            <select id="shrs" value={hrs} onChange={(e) => setHrs(e.target.value)} className={box}>
               {Array.from({ length: 13 }, (_, i) => (
                 <option key={i} value={i}>{i}</option>
               ))}
             </select>
           </Field>
           <Field label="Minutes" htmlFor="smins">
-            <select id="smins" value={mins} onChange={(e) => setMins(e.target.value)} className={fieldBox}>
-              {[0, 15, 30, 45].map((m) => (
+            <select id="smins" value={mins} onChange={(e) => setMins(e.target.value)} className={box}>
+              {[0, 10, 15, 20, 30, 40, 45, 50].map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
@@ -295,5 +333,68 @@ export default function BraiderServicesPage() {
         </div>
       )}
     </main>
+  );
+}
+
+function ServiceCard({
+  service: s,
+  photos,
+  categories,
+  onMove,
+  onRemove,
+  onAddPhotos,
+}: {
+  service: Service;
+  photos: PortfolioItem[];
+  categories: Category[];
+  onMove: (categoryId: string | null) => void;
+  onRemove: () => void;
+  onAddPhotos: (files: FileList) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border-[1.5px] border-sand bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-semibold">{s.style}</span>
+          <span className="text-sm text-mocha">
+            {durationLabel(s.duration_min)} @ {priceLabel(s)}
+            {s.hair_included ? " · hair included" : ""}
+          </span>
+        </div>
+      </div>
+      {s.description && <p className="line-clamp-3 text-sm leading-relaxed text-cocoa">{s.description}</p>}
+
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {photos.map((p) =>
+          p.media_type === "video" ? (
+            <video key={p.id} src={p.media_url} className="h-20 w-20 flex-none rounded-lg object-cover" muted playsInline />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={p.id} src={p.media_url} alt={s.style} className="h-20 w-20 flex-none rounded-lg object-cover" />
+          ),
+        )}
+        <label className="flex h-20 w-20 flex-none cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-dashed border-toffee text-center text-xs font-semibold text-cocoa hover:bg-latte">
+          + Add photos
+          <input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={(e) => e.target.files?.length && onAddPhotos(e.target.files)} />
+        </label>
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <select
+          aria-label="Move to category"
+          value={s.category_id ?? ""}
+          onChange={(e) => onMove(e.target.value || null)}
+          className="min-h-11 rounded-[10px] border-[1.5px] border-toffee bg-card px-2 text-sm"
+        >
+          <option value="">Other services</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+        <button type="button" onClick={onRemove} className="min-h-11 text-sm text-cocoa underline underline-offset-4">
+          Remove
+        </button>
+      </div>
+    </div>
   );
 }

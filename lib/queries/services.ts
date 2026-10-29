@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export type Service = {
   id: string;
   braider_id: string;
+  category_id: string | null;
   style: string;
   description: string | null;
   size: string | null;
