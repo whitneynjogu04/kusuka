@@ -54,6 +54,7 @@ export default function BraiderDashboard() {
   );
 
   useEffect(() => {
+    // allows React to perform work that interacts with things outside the rendering process.
     supabase.auth
       .getUser()
       .then(async ({ data }) => {

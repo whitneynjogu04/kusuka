@@ -32,9 +32,9 @@ export default function SearchPage() {
       if (!data.user) router.replace("/login");
       else markSearchStart(); // start the timer for booking
     });
-  }, [supabase, router]);
-
-  // if texture is changed, re-run the search
+  }, [supabase, router]); // make a note for the user whose time slot is occupied by another client so that they are not confused
+  // on as to why they cannot book a braider.
+  // if texture is changed, rerun the search
   useEffect(() => {
     let cancelled = false;
 

@@ -48,7 +48,7 @@ export default function BraiderJoinPage() {
       .then(async ({ data }) => {
         if (!data.user) return router.replace("/login?as=braider");
         setUser(data.user);
-        const profile = await ensureProfile(supabase, data.user);
+        const profile = await ensureProfile(supabase, data.user); // creates the matching row in profiles if it doesn't exist yet
         setFullName(profile.full_name);
         const saved = await getMyBraider(supabase, data.user.id);
         if (saved) {

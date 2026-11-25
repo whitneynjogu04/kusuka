@@ -15,7 +15,10 @@ export type PortfolioItem = {
 const MAX_PHOTO_MB = 10;
 const MAX_VIDEO_MB = 50;
 
-export async function getPortfolio(supabase: SupabaseClient, braiderId: string) {
+export async function getPortfolio(
+  supabase: SupabaseClient,
+  braiderId: string,
+) {
   const { data, error } = await supabase
     .from("portfolio_items")
     .select("*")
@@ -25,23 +28,45 @@ export async function getPortfolio(supabase: SupabaseClient, braiderId: string) 
   return (data ?? []) as PortfolioItem[];
 }
 
-// Uploads a photo or video into portfolio/<braiderId>/... and records it.
 export async function uploadPortfolioItem(
   supabase: SupabaseClient,
   braiderId: string,
   file: File,
-  details: { style: string; texture: string | null; caption: string; serviceId?: string | null },
+  details: {
+    style: string;
+    texture: string | null;
+    caption: string;
+    serviceId?: string | null;
+  },
 ) {
-  if (!file.size) throw new Error(`"${file.name}" couldn't be read. Try a JPG, PNG or MP4 saved on your device.`);
+  if (!file.size)
+    throw new Error(
+      `"${file.name}" is empty. Pick a JPG or PNG saved on your computer.`,
+    );
   const isVideo = file.type.startsWith("video/");
-  const limit = isVideo ? MAX_VIDEO_MB : MAX_PHOTO_MB;
+  const limit = isVideo ? 50 : 10;
   if (file.size > limit * 1024 * 1024) {
-    throw new Error(isVideo ? `Videos must be under ${MAX_VIDEO_MB} MB (about 30 seconds).` : `Photos must be under ${MAX_PHOTO_MB} MB.`);
+    throw new Error(
+      isVideo ? "Videos must be under 50 MB." : "Photos must be under 10 MB.",
+    );
   }
-  const safeName = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-");
-  const path = `${braiderId}/${Date.now()}-${safeName}`;
-  const { error: uploadError } = await supabase.storage.from("portfolio").upload(path, file, { contentType: file.type || "image/jpeg" });
+
+  const ext = (file.name.split(".").pop() || (isVideo ? "mp4" : "jpg"))
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  const path = `${braiderId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+  // Send the real bytes as a Blob, not the File object
+  const bytes = await file.arrayBuffer();
+  const body = new Blob([bytes], {
+    type: file.type || (isVideo ? "video/mp4" : "image/jpeg"),
+  });
+
+  const { error: uploadError } = await supabase.storage
+    .from("portfolio")
+    .upload(path, body, { contentType: body.type, upsert: false });
   if (uploadError) throw uploadError;
+
   const { data } = supabase.storage.from("portfolio").getPublicUrl(path);
   const { error } = await supabase.from("portfolio_items").insert({
     braider_id: braiderId,
@@ -55,10 +80,18 @@ export async function uploadPortfolioItem(
   if (error) throw error;
 }
 
-export async function deletePortfolioItem(supabase: SupabaseClient, item: PortfolioItem) {
+export async function deletePortfolioItem(
+  supabase: SupabaseClient,
+  item: PortfolioItem,
+) {
   const marker = "/portfolio/";
-  const path = item.media_url.slice(item.media_url.indexOf(marker) + marker.length);
+  const path = item.media_url.slice(
+    item.media_url.indexOf(marker) + marker.length,
+  );
   await supabase.storage.from("portfolio").remove([path]);
-  const { error } = await supabase.from("portfolio_items").delete().eq("id", item.id);
+  const { error } = await supabase
+    .from("portfolio_items")
+    .delete()
+    .eq("id", item.id);
   if (error) throw error;
 }
