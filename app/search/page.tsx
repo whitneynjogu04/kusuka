@@ -24,6 +24,8 @@ export default function SearchPage() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const searching = name.trim().length > 0; // a name search looks across all textures
 
   // this configuration is for students who have signed in
   // if not a user, re-route to the login page
@@ -38,7 +40,7 @@ export default function SearchPage() {
   useEffect(() => {
     let cancelled = false;
 
-    searchBraiders(supabase, texture)
+    searchBraiders(supabase, searching ? null : texture)
       .then((rows) => {
         if (!cancelled) {
           setResults(rows);
@@ -54,12 +56,13 @@ export default function SearchPage() {
     return () => {
       cancelled = true;
     };
-  }, [supabase, texture]);
+  }, [supabase, texture, searching]);
 
   const shown = useMemo(() => {
-    const list = comesToYou
-      ? results.filter((r) => r.travels_to_client)
-      : [...results];
+    const q = name.trim().toLowerCase();
+    const list = (
+      comesToYou ? results.filter((r) => r.travels_to_client) : [...results]
+    ).filter((r) => !q || r.full_name?.toLowerCase().includes(q));
     if (sort === "match") {
       list.sort(
         (a, b) =>
@@ -68,7 +71,7 @@ export default function SearchPage() {
       );
     }
     return list; // "closest" keeps the database order (nearest first)
-  }, [results, sort, comesToYou]);
+  }, [results, sort, comesToYou, name]);
 
   return (
     <main className="relative isolate min-h-dvh overflow-hidden px-5 pb-12 pt-8">
@@ -84,6 +87,18 @@ export default function SearchPage() {
         <h1 className="font-display font-soft text-3xl font-semibold leading-tight">
           Braiders near campus
         </h1>
+
+        <input
+          type="search"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Search by braider name"
+          aria-label="Search by braider name"
+          className="min-h-12 w-full rounded-[10px] border-[1.5px] border-toffee bg-card px-3.5 text-[15px] focus:border-cinnamon focus:outline-none"
+        />
+        {searching && (
+          <p className="text-sm text-mocha">Searching all hair textures.</p>
+        )}
 
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-mocha">Your hair texture</p>
@@ -133,7 +148,7 @@ export default function SearchPage() {
         {!loading && !error && (
           <p className="text-sm text-mocha">
             {shown.length} {shown.length === 1 ? "braider" : "braiders"}
-            {texture ? ` who work with ${texture} hair` : ""}
+            {texture && !searching ? ` who work with ${texture} hair` : ""}
           </p>
         )}
 
