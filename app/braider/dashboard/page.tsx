@@ -44,7 +44,7 @@ export default function BraiderDashboard() {
   const [tab, setTab] = useState<Tab>("requests");
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [now] = useState<number | null>(null);
+  const [now, setNow] = useState<number | null>(null);
 
   const reload = useCallback(
     async (id: string) => {
@@ -64,6 +64,7 @@ export default function BraiderDashboard() {
         setBraiderId(data.user.id);
         setName(me.full_name);
         setPhotoUrl(me.profile_photo_url);
+        setNow(Date.now());
         setRating(await getAverageRating(supabase, data.user.id));
         await reload(data.user.id);
       })
