@@ -75,7 +75,7 @@ export default function BookForm({
       setError(
         err instanceof Error
           ? err.message
-          : "Booking didn't go through. Try again.",
+          : (err as { message?: string })?.message ?? "Booking didn't go through. Try again.",
       );
       setBusy(false);
     }

@@ -212,6 +212,12 @@ export default function BraiderDashboard() {
             Services
           </Link>
           <Link
+            href="/braider/hours"
+            className="flex min-h-12 items-center justify-center rounded-xl border-[1.5px] border-ink bg-card text-sm font-semibold"
+          >
+            Hours
+          </Link>
+          <Link
             href="/braider/services#portfolio"
             className="flex min-h-12 items-center justify-center rounded-xl border-[1.5px] border-ink bg-card text-sm font-semibold"
           >

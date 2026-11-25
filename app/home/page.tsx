@@ -50,6 +50,12 @@ export default function HomePage() {
       >
         Find a braider
       </Link>
+      <Link
+        href="/bookings"
+        className="flex min-h-13 items-center justify-center rounded-xl bg-cinnamon font-semibold text-white"
+      >
+        My bookings
+      </Link>
       <Button variant="outline" onClick={signOut}>
         Sign out
       </Button>

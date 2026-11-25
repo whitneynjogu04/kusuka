@@ -73,9 +73,7 @@ export default function BookingStatus({
       })
       .catch((err) => {
         if (alive)
-          setError(
-            err instanceof Error ? err.message : "Couldn't load this booking.",
-          );
+          setError(err instanceof Error ? err.message : "Couldn't load this booking.");
       });
     return () => {
       alive = false;
@@ -97,9 +95,7 @@ export default function BookingStatus({
       })
       .catch((err) => {
         if (!alive) return;
-        setError(
-          err instanceof Error ? err.message : "Couldn't check the payment.",
-        );
+        setError(err instanceof Error ? err.message : "Couldn't check the payment.");
         setPaymentCheck("unpaid");
       });
     return () => {
@@ -122,10 +118,7 @@ export default function BookingStatus({
   }, [supabase, status, braiderId]);
 
   async function onCancel() {
-    if (
-      !window.confirm("Cancel this booking? Refunds follow the 48-hour rule.")
-    )
-      return;
+    if (!window.confirm("Cancel this booking? Refunds follow the 48-hour rule.")) return;
     setBusy(true);
     setError(null);
     try {
@@ -137,9 +130,7 @@ export default function BookingStatus({
       );
       setBooking(await getMyBooking(supabase, bookingId));
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Couldn't cancel. Try again.",
-      );
+      setError(err instanceof Error ? err.message : "Couldn't cancel. Try again.");
     } finally {
       setBusy(false);
     }
@@ -156,16 +147,11 @@ export default function BookingStatus({
   if (paymentCheck === "unpaid") {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
-        <h1 className="font-display font-soft text-3xl font-semibold">
-          Payment not completed
-        </h1>
+        <h1 className="font-display font-soft text-3xl font-semibold">Payment not completed</h1>
         <p className="max-w-xs text-mocha">
           {error ?? "Your booking isn't confirmed. You weren't charged."}
         </p>
-        <Link
-          href="/search"
-          className="min-h-11 text-cocoa underline underline-offset-4"
-        >
+        <Link href="/search" className="min-h-11 text-cocoa underline underline-offset-4">
           Back to search
         </Link>
       </main>
@@ -181,15 +167,11 @@ export default function BookingStatus({
   }
 
   const title = `${booking.services?.style ?? "Braids"} with ${braiderName(booking)}`;
-  const canCancel =
-    booking.status === "requested" || booking.status === "confirmed";
+  const canCancel = booking.status === "requested" || booking.status === "confirmed";
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-6 pb-12 pt-10">
-      <Link
-        href="/bookings"
-        className="text-sm text-cocoa underline underline-offset-4"
-      >
+      <Link href="/bookings" className="text-sm text-cocoa underline underline-offset-4">
         All my bookings
       </Link>
 
@@ -210,16 +192,12 @@ export default function BookingStatus({
           label="Deposit"
           value={`${money(booking.deposit_cents ?? 0)}${booking.paid_at ? " paid" : " due"}`}
         />
-        <Row
-          label="Booking fee"
-          value={money(booking.booking_fee_cents ?? 0)}
-        />
+        <Row label="Booking fee" value={money(booking.booking_fee_cents ?? 0)} />
       </dl>
 
       {booking.status === "confirmed" && phone && (
         <p className="rounded-xl bg-latte px-4 py-3 text-sm text-cocoa">
-          Text {braiderName(booking)}:{" "}
-          <span className="font-semibold">{phone}</span>
+          Text {braiderName(booking)}: <span className="font-semibold">{phone}</span>
         </p>
       )}
 
@@ -263,9 +241,7 @@ export default function BookingStatus({
 
       {message && <p className="text-sm text-cocoa">{message}</p>}
       {error && (
-        <p role="alert" className="text-sm text-cocoa">
-          {error}
-        </p>
+        <p role="alert" className="text-sm text-cocoa">{error}</p>
       )}
     </main>
   );
