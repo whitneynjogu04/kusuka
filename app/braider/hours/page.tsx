@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { BraiderNav } from "@/components/AppNav";
+import { braiderPageRedirect } from "@/lib/queries/braiders";
 import {
   addBlockedDay,
   DAYS,
@@ -42,6 +44,8 @@ export default function BraiderHoursPage() {
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return router.replace("/login?as=braider");
+      const away = await braiderPageRedirect(supabase, data.user.id);
+      if (away) return router.replace(away); // clients go home, new braiders finish joining
       setBraiderId(data.user.id);
       try {
         const [h, b] = await Promise.all([
@@ -105,7 +109,8 @@ export default function BraiderHoursPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 pb-12 pt-10">
+    <>
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 pb-28 pt-10">
       <Link href="/braider/dashboard" className="text-sm text-cocoa underline underline-offset-4">
         Back to dashboard
       </Link>
@@ -210,5 +215,7 @@ export default function BraiderHoursPage() {
         </p>
       )}
     </main>
+      <BraiderNav />
+    </>
   );
 }

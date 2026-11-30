@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { BraiderHours } from "@/components/BraiderHours";
 import { getService, type Service } from "@/lib/queries/services";
 import {
   createBooking,
@@ -125,6 +126,11 @@ export default function BookForm({
         }}
         className="flex flex-col gap-5"
       >
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-semibold text-mocha">When this braider works</p>
+          <BraiderHours supabase={supabase} braiderId={braiderId} compact />
+        </div>
+
         <Field label="Date and time" htmlFor="start">
           <input
             id="start"

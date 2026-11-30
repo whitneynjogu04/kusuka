@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { ensureProfile, type Role } from "@/lib/queries/profiles";
+import { isBraider } from "@/lib/queries/braiders";
 import { Button, Chip, Field, TextInput } from "@/components/ui";
 import { Blob, BraidMark, Sparkle } from "@/components/decor";
 
@@ -31,7 +32,9 @@ export default function LoginForm({
     } = await supabase.auth.getUser();
     if (!user) return;
     const profile = await ensureProfile(supabase, user);
-    router.push(profile.role === "braider" ? "/braider/join" : "/home");
+    if (profile.role !== "braider") return router.push("/home");
+    // Braiders who finished setting up go to their dashboard; new ones finish joining first.
+    router.push((await isBraider(supabase, user.id)) ? "/braider/dashboard" : "/braider/join");
   }
 
   async function handleSubmit(e: FormEvent) {

@@ -9,6 +9,7 @@ import { hours, money } from "@/lib/format";
 import { Chip } from "@/components/ui";
 import { Avatar } from "@/components/Avatar";
 import { Blob, Sparkle } from "@/components/decor";
+import { BraiderHours } from "@/components/BraiderHours";
 
 type Braider = {
   id: string;
@@ -55,6 +56,22 @@ export default function BraiderProfile({ braiderId }: { braiderId: string }) {
   const [texture, setTexture] = useState("4C");
   const [styleFilter, setStyleFilter] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isOwner, setIsOwner] = useState(false);
+  const [isBraiderViewer, setIsBraiderViewer] = useState(false);
+
+  // Who is looking: the braider themselves, another braider, a client, or a signed-out visitor.
+  useEffect(() => {
+    supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return;
+      setIsOwner(data.user.id === braiderId);
+      const { data: me } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", data.user.id)
+        .maybeSingle();
+      setIsBraiderViewer(me?.role === "braider");
+    });
+  }, [supabase, braiderId]);
 
   useEffect(() => {
     Promise.all([
@@ -153,11 +170,16 @@ export default function BraiderProfile({ braiderId }: { braiderId: string }) {
 
       <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 pb-32 pt-6">
         <Link
-          href="/search"
+          href={isBraiderViewer ? "/braider/dashboard" : "/search"}
           className="text-sm text-cocoa underline underline-offset-4"
         >
-          Back to search
+          {isBraiderViewer ? "Back to dashboard" : "Back to search"}
         </Link>
+        {isOwner && (
+          <p className="rounded-xl bg-latte px-4 py-3 text-sm text-cocoa">
+            This is how clients see your profile.
+          </p>
+        )}
 
         {/* Header */}
         <div className="flex items-center gap-4">
@@ -305,6 +327,12 @@ export default function BraiderProfile({ braiderId }: { braiderId: string }) {
           ))}
         </section>
 
+        {/* Hours, so clients can pick a time that works */}
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold">Hours</h2>
+          <BraiderHours supabase={supabase} braiderId={braiderId} />
+        </section>
+
         {/* Reviews */}
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Verified reviews</h2>
@@ -340,7 +368,7 @@ export default function BraiderProfile({ braiderId }: { braiderId: string }) {
       </main>
 
       {/* Sticky call to action */}
-      {services.length > 0 && (
+      {services.length > 0 && !isBraiderViewer && (
         <div className="fixed inset-x-0 bottom-0 border-t-[1.5px] border-sand bg-beige/95 px-5 py-4 backdrop-blur">
           <Link
             href={`/braiders/${braiderId}/quote`}
