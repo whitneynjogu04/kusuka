@@ -23,6 +23,28 @@ export type MyBraider = BraiderOnboarding & {
   profile_photo_url: string | null;
 };
 
+// True once the user has a braider record (made in /braider/join).
+export async function isBraider(supabase: SupabaseClient, userId: string) {
+  const { data } = await supabase
+    .from("braiders")
+    .select("id")
+    .eq("id", userId)
+    .maybeSingle();
+  return Boolean(data);
+}
+
+// Where a braider-only page should send this user, or null if they may stay.
+// Clients go back to their home page (not the join form, which would turn them
+// into a braider); braiders who haven't finished joining go to the join form.
+export async function braiderPageRedirect(supabase: SupabaseClient, userId: string) {
+  const [{ data: profile }, onboarded] = await Promise.all([
+    supabase.from("profiles").select("role").eq("id", userId).maybeSingle(),
+    isBraider(supabase, userId),
+  ]);
+  if (profile?.role !== "braider") return "/home";
+  return onboarded ? null : "/braider/join";
+}
+
 // Loads a braider's own details so onboarding can double as "Edit my profile".
 export async function getMyBraider(
   supabase: SupabaseClient,

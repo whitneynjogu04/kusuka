@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { ClientNav } from "@/components/AppNav";
 import {
   braiderName,
   getMyBookings,
@@ -96,7 +97,8 @@ export default function MyBookingsPage() {
   ];
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-6 pb-12 pt-10">
+    <>
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-6 pb-28 pt-10">
       <Link href="/home" className="text-sm text-cocoa underline underline-offset-4">
         Back
       </Link>
@@ -160,5 +162,7 @@ export default function MyBookingsPage() {
         </>
       )}
     </main>
+      <ClientNav />
+    </>
   );
 }

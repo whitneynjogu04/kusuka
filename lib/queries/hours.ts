@@ -61,3 +61,18 @@ export async function removeBlockedDay(supabase: SupabaseClient, braiderId: stri
   const { error } = await supabase.from("blocked_dates").delete().eq("braider_id", braiderId).eq("day", day);
   if (error) throw error;
 }
+
+// "14:30" -> "2:30 PM", "10:00" -> "10 AM"
+export function formatTime(hhmm: string) {
+  const [h, m] = hhmm.split(":").map(Number);
+  const suffix = h >= 12 ? "PM" : "AM";
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return m ? `${hour}:${String(m).padStart(2, "0")} ${suffix}` : `${hour} ${suffix}`;
+}
+
+// Days off from today onwards (YYYY-MM-DD strings compare correctly as text).
+export function upcomingDays(days: string[], today = new Date()) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const key = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  return days.filter((d) => d >= key);
+}

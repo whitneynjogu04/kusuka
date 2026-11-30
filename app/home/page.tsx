@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { ClientNav } from "@/components/AppNav";
 import { Button } from "@/components/ui";
 import { BraidMark } from "@/components/decor";
 
@@ -34,7 +35,8 @@ export default function HomePage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 pt-12">
+    <>
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 pb-28 pt-12">
       <div className="flex items-center gap-2">
         <BraidMark width={20} leafFill="#e6d5c1" className="text-cinnamon" />
         <span className="font-display font-soft text-2xl font-semibold text-cocoa">
@@ -60,5 +62,7 @@ export default function HomePage() {
         Sign out
       </Button>
     </main>
+      <ClientNav />
+    </>
   );
 }

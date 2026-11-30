@@ -16,6 +16,7 @@ import { Button, Chip, Field, TextInput } from "@/components/ui";
 import { Blob, Sparkle, Sprig } from "@/components/decor";
 import { Steps } from "@/components/Steps";
 import { Avatar } from "@/components/Avatar";
+import { BraiderNav } from "@/components/AppNav";
 
 const TEXTURES = ["3A", "3B", "3C", "4A", "4B", "4C"];
 
@@ -25,6 +26,9 @@ export default function BraiderJoinPage() {
   const [supabase] = useState(() => createClient());
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true);
+  // Already-onboarded braiders use this page to edit their profile.
+  const [onboarded, setOnboarded] = useState(false);
+  const [backHref, setBackHref] = useState("/");
 
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -51,6 +55,8 @@ export default function BraiderJoinPage() {
         const profile = await ensureProfile(supabase, data.user); // creates the matching row in profiles if it doesn't exist yet
         setFullName(profile.full_name);
         const saved = await getMyBraider(supabase, data.user.id);
+        setOnboarded(Boolean(saved));
+        setBackHref(saved ? "/braider/dashboard" : profile.role === "client" ? "/home" : "/");
         if (saved) {
           setFullName(saved.full_name || profile.full_name);
           setBio(saved.bio);
@@ -123,7 +129,7 @@ export default function BraiderJoinPage() {
           return;
         }
       }
-      router.push("/braider/services"); // step 2: services, then photos
+      router.push(onboarded ? "/braider/dashboard" : "/braider/services"); // new braiders: step 2, services then photos
     } catch (err) {
       setError(
         err instanceof Error
@@ -151,7 +157,8 @@ export default function BraiderJoinPage() {
   }
 
   return (
-    <main className="relative isolate min-h-dvh overflow-hidden px-6 pb-12 pt-8">
+    <>
+    <main className={`relative isolate min-h-dvh overflow-hidden px-6 pt-8 ${onboarded ? "pb-28" : "pb-12"}`}>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10"
@@ -179,8 +186,8 @@ export default function BraiderJoinPage() {
       >
         <div className="flex items-center gap-3">
           <Link
-            href="/home"
-            aria-label="Back"
+            href={backHref}
+            aria-label={onboarded ? "Back to dashboard" : "Back"}
             className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-latte"
           >
             <svg
@@ -198,11 +205,11 @@ export default function BraiderJoinPage() {
             </svg>
           </Link>
           <h1 className="font-display font-soft text-2xl font-semibold">
-            Join as a braider
+            {onboarded ? "Edit your profile" : "Join as a braider"}
           </h1>
         </div>
 
-        <Steps current={1} />
+        {!onboarded && <Steps current={1} />}
 
         <p className="rounded-xl bg-latte px-4 py-3 text-sm leading-relaxed text-cocoa">
           Free to join. No monthly fees or commission. Prefer help? We&apos;ll
@@ -340,6 +347,8 @@ export default function BraiderJoinPage() {
         </Button>
       </form>
     </main>
+      {onboarded && <BraiderNav />}
+    </>
   );
 }
 

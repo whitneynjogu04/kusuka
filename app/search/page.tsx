@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { ClientNav } from "@/components/AppNav";
 import {
   markSearchStart,
   searchBraiders,
@@ -30,9 +31,15 @@ export default function SearchPage() {
   // this configuration is for students who have signed in
   // if not a user, re-route to the login page
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (!data.user) router.replace("/login");
-      else markSearchStart(); // start the timer for booking
+    supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return router.replace("/login");
+      const { data: me } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", data.user.id)
+        .maybeSingle();
+      if (me?.role === "braider") return router.replace("/braider/dashboard"); // search is for clients
+      markSearchStart(); // start the timer for booking
     });
   }, [supabase, router]); // make a note for the user whose time slot is occupied by another client so that they are not confused
   // on as to why they cannot book a braider.
@@ -74,7 +81,8 @@ export default function SearchPage() {
   }, [results, sort, comesToYou, name]);
 
   return (
-    <main className="relative isolate min-h-dvh overflow-hidden px-5 pb-12 pt-8">
+    <>
+    <main className="relative isolate min-h-dvh overflow-hidden px-5 pb-28 pt-8">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10"
@@ -217,5 +225,7 @@ export default function SearchPage() {
         </ul>
       </div>
     </main>
+      <ClientNav />
+    </>
   );
 }

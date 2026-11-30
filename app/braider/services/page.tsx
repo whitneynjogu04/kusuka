@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { BraiderNav } from "@/components/AppNav";
+import { braiderPageRedirect } from "@/lib/queries/braiders";
 import { addService, durationLabel, getServices, LENGTHS, priceLabel, removeService, SIZES, STYLES, type Service } from "@/lib/queries/services";
 import { addCategory, deleteCategory, getCategories, moveServiceToCategory, renameCategory, type Category } from "@/lib/queries/categories";
 import { getPortfolio, uploadPortfolioItem, type PortfolioItem } from "@/lib/queries/portfolio";
@@ -55,6 +57,8 @@ export default function BraiderServicesPage() {
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return router.replace("/login?as=braider");
+      const away = await braiderPageRedirect(supabase, data.user.id);
+      if (away) return router.replace(away); // clients go home, new braiders finish joining
       setBraiderId(data.user.id);
       const [c, s, p] = await Promise.all([
         getCategories(supabase, data.user.id),
@@ -132,7 +136,8 @@ export default function BraiderServicesPage() {
   ];
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 pb-12 pt-10">
+    <>
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 pb-28 pt-10">
       <Link href="/braider/dashboard" className="text-sm text-cocoa underline underline-offset-4">Back to dashboard</Link>
       <h1 className="font-display font-soft text-3xl font-semibold leading-tight">My service menu</h1>
       <p className="-mt-3 text-sm text-mocha">Group your services into categories, the way clients will see them.</p>
@@ -333,6 +338,8 @@ export default function BraiderServicesPage() {
         </div>
       )}
     </main>
+      <BraiderNav />
+    </>
   );
 }
 
